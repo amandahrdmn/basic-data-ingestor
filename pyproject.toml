@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
 authors = [
-  {name = "Amanda Hardman", email = "test@example.com"}
+  {name = "Amanda Hardman"}
 ]
 keywords = ["fastapi", "api", "data-ingest", "python"]
 classifiers = [
