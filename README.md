@@ -24,7 +24,6 @@ basic-data-ingestor/
 │   └── workflows/
 │       └── ci.yml           # CI/CD pipeline
 ├── pyproject.toml           # Project metadata and dependencies
-├── requirements.txt         # Pip requirements file
 ├── Makefile                 # Development commands
 └── README.md
 ```
