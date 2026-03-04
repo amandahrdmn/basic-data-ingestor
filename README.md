@@ -1,7 +1,7 @@
 # Basic Data Ingestor
 
 [![CI](https://github.com/amandahrdmn/basic-data-ingestor/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/amandahrdmn/basic-data-ingestor/actions/workflows/ci.yml)
-[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/release/python-3110/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -24,14 +24,13 @@ basic-data-ingestor/
 │   └── workflows/
 │       └── ci.yml           # CI/CD pipeline
 ├── pyproject.toml           # Project metadata and dependencies
-├── requirements.txt         # Pip requirements file
 ├── Makefile                 # Development commands
 └── README.md
 ```
 
 ## Requirements
 
-- Python 3.11
+- Python 3.11+
 - pip or uv for package management
 
 ## Quick Start
