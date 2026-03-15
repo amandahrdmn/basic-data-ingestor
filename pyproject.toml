@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "basic-data-ingestor"
 version = "0.1.0"
-description = "A FastAPI scaffold for data ingestion"
+description = "Basic FastAPI data ingestor"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
@@ -23,12 +23,14 @@ classifiers = [
 
 dependencies = [
   "fastapi[standard]==0.128.0",
+  "sqlalchemy==2.0.38",
   "starlette>=0.49.1",
   "uvicorn==0.34.0"
 ]
 
 [project.optional-dependencies]
 dev = [
+  "alembic==1.13.2",
   "pytest==7.4.0",
   "pytest-cov==4.1.0",
   "ruff==0.13.0",
