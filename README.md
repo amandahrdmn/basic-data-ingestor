@@ -7,6 +7,19 @@
 
 A FastAPI scaffold for ingesting and serving relational data.
 
+## Reviewer Quick Path (60 seconds)
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+make install
+make db-upgrade
+make dev
+```
+
+Then open:
+- API docs: http://localhost:8000/docs
+
 ## Project Structure
 
 ```
@@ -14,15 +27,29 @@ basic-data-ingestor/
 ├── app/
 │   ├── __init__.py
 │   ├── main.py              # FastAPI application entry point
+│   ├── conversions/
+│   │   ├── __init__.py
+│   │   └── temperature.py   # Value/multiplier conversion helpers
+│   ├── db/
+│   │   ├── __init__.py
+│   │   ├── models.py        # SQLAlchemy ORM models
+│   │   └── session.py       # DB engine/session setup
 │   └── api/
 │       ├── __init__.py
 │       └── routes.py        # API route definitions
 ├── tests/
 │   ├── __init__.py
-│   └── test_main.py         # Test suite
+│   ├── test_db_session.py
+│   ├── test_main.py         # Main API Test suite
+│   ├── test_migrations.py   # Alembic migration lifecycle tests
+│   └── test_temperature_conversions.py
 ├── .github/
 │   └── workflows/
 │       └── ci.yml           # CI/CD pipeline
+├── migrations/
+│   ├── env.py               # Alembic environment config
+│   └── versions/            # Migration revisions
+├── alembic.ini              # Alembic CLI config
 ├── pyproject.toml           # Project metadata and dependencies
 ├── Makefile                 # Development commands
 └── README.md
@@ -49,12 +76,25 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 # Install dependencies
 make install
 # or: pip install -e .[dev]
+
+# Optional: customize DB URL for this shell session
+export DATABASE_URL=sqlite:///./my_readings.sqlite3
+
+# Optional: persist the DB URL across terminal sessions (macOS zsh)
+echo 'export DATABASE_URL=sqlite:///./my_readings.sqlite3' >> ~/.zshrc
 ```
 
 ### Running the API
 
 ```bash
-uvicorn app.main:app --reload
+# Apply DB migrations first
+make db-upgrade
+
+# Start API
+make dev
+
+# Optional shortcut: migrate + start dev server
+make dev-auto
 ```
 
 The API will be available at:
@@ -103,10 +143,48 @@ pytest --cov=app --cov-report=html
 pytest tests/test_main.py::test_read_root -v
 ```
 
+### Database Migrations
+
+```bash
+# Apply migrations
+make db-upgrade
+
+# Roll back one migration
+make db-downgrade
+```
+
+### Production Migration Automation
+
+- CI first verifies migration compatibility on a disposable DB:
+	- `alembic upgrade head` → `pytest -q` → `alembic downgrade base` → `alembic upgrade head`
+- Production migration runs only on push to `main`/`master` and only after verification passes.
+- Set repository secret `PRODUCTION_DATABASE_URL` for the production migration job.
+- If the secret is missing/empty, the production migration job fails fast.
+- Production job does **not** auto-downgrade after failure (safer default for real data).
+
+## Design Decisions & Tradeoffs
+
+- Local development keeps migrations manual by default (`make db-upgrade`), to make migration behavior explicit.
+- Optional local convenience command `make dev-auto` runs migration + dev server in one step.
+- CI verifies migration compatibility on a disposable SQLite database before production migration runs.
+- Production migration is fail-fast when `PRODUCTION_DATABASE_URL` is missing/empty.
+- Production does not auto-downgrade after failed migration to avoid risky rollback on real data.
+- Temperature measurements use fixed-point storage (`value` + `multiplier`) instead of floats to reduce precision drift and keep deterministic numeric behavior.
+
 ## API Endpoints
 
 - `GET /` - Root endpoint returning hello world
 - `GET /items/{item_id}` - Example item endpoint with query parameters
+
+## Database
+
+- Default database is local SQLite at `./readings.sqlite3`
+- SQLite data persists across app restarts and terminal sessions as long as the same DB file path is used.
+- The `export DATABASE_URL=...` command only sets the path for the current shell session; use a shell profile entry for persistence.
+- Override with `DATABASE_URL` (see `.env.example`)
+- Tables are managed through Alembic migrations (`make db-upgrade`)
+- Keep Alembic as the schema source of truth (avoid `Base.metadata.create_all`)
+- For temperature readings, API logic can reconstruct decimals as `value / multiplier` when reading from the DB.
 
 ## Technologies
 
@@ -116,6 +194,7 @@ pytest tests/test_main.py::test_read_root -v
 - **Ruff** - Fast Python linter
 - **Black** - Code formatter
 - **MyPy** - Static type checker
+- **Alembic** - Database migrations
 
 ## Contributing
 
