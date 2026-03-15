@@ -44,6 +44,11 @@ Homepage = "https://github.com/amandahrdmn/basic-data-ingestor"
 Repository = "https://github.com/amandahrdmn/basic-data-ingestor"
 Issues = "https://github.com/amandahrdmn/basic-data-ingestor/issues"
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+exclude = ["migrations*"]
+
 [tool.black]
 line-length = 88
 
