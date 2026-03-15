@@ -5,6 +5,7 @@ from app.enums import TemperatureUnit
 TEMPERATURE_UNIT_OPTIONS = TemperatureUnit.options()
 
 TemperatureCreateExample = dict[str, str | float]
+TemperatureReadExample = dict[str, str | float | int]
 
 TEMPERATURE_CREATE_EXAMPLE_WITH_RECORDED_AT: TemperatureCreateExample = {
     "sensor_name": "lab-probe-1",
@@ -22,6 +23,18 @@ TEMPERATURE_CREATE_EXAMPLE_WITHOUT_RECORDED_AT: TemperatureCreateExample = {
 TEMPERATURE_CREATE_MODEL_EXAMPLES: list[TemperatureCreateExample] = [
     TEMPERATURE_CREATE_EXAMPLE_WITH_RECORDED_AT,
     TEMPERATURE_CREATE_EXAMPLE_WITHOUT_RECORDED_AT,
+]
+
+TEMPERATURE_READ_EXAMPLE_WITH_RECORDED_AT: TemperatureReadExample = {
+    "id": 1,
+    "sensor_name": "lab-probe-1",
+    "value": 25.3,
+    "unit": TEMPERATURE_UNIT_OPTIONS[0],
+    "recorded_at": "2026-03-15T12:00:00+00:00",
+}
+
+TEMPERATURE_READ_MODEL_EXAMPLES: list[TemperatureReadExample] = [
+    TEMPERATURE_READ_EXAMPLE_WITH_RECORDED_AT,
 ]
 
 TEMPERATURE_CREATE_BODY_OPENAPI_EXAMPLES = {
@@ -48,8 +61,14 @@ TEMPERATURE_CREATE_BODY_DESCRIPTION = (
     "timezone-aware recorded_at timestamp."
 )
 
+TEMPERATURE_READ_ROUTE_SUMMARY = "Read all temperature readings"
+TEMPERATURE_READ_ROUTE_DESCRIPTION = "Retrieve all temperature readings."
+
 TEMPERATURE_SENSOR_NAME_DESCRIPTION = "Sensor identifier (max length: 128 characters)."
 TEMPERATURE_SENSOR_NAME_EXAMPLES = ["lab-probe-1"]
+
+TEMPERATURE_ID_DESCRIPTION = "Unique identifier for the temperature reading."
+TEMPERATURE_ID_EXAMPLES = [1]
 
 TEMPERATURE_VALUE_DESCRIPTION = (
     "Measured temperature as an integer or floating-point value."

@@ -140,6 +140,7 @@ For full schema details and interactive testing, use:
 | --- | --- | --- | --- |
 | `GET` | `/` | `200` | Root hello-world response |
 | `GET` | `/items/{item_id}` | `200` | Optional `q` query param |
+| `GET` | `/temperature` | `200` | Returns all temperature readings |
 | `POST` | `/temperature` | `201` | Validates payload and returns the validated payload |
 | `POST` | `/temperature` | `422` | Returned when payload validation fails |
 
@@ -151,6 +152,9 @@ curl -X GET "http://localhost:8000/"
 
 # Items endpoint with query param
 curl -X GET "http://localhost:8000/items/42?q=test"
+
+# Temperature read endpoint
+curl -X GET "http://localhost:8000/temperature"
 
 # Temperature create (valid)
 curl -X POST "http://localhost:8000/temperature" \
@@ -245,6 +249,7 @@ make db-downgrade
 ## Schemas (Current)
 
 - `TemperatureCreateRequest` - Create payload contract for `POST /temperature` (`sensor_name`, numeric `value`, `unit`, optional timezone-aware `recorded_at`)
+- `TemperatureReadResponse` - Read response contract for `GET /temperature` (`sensor_name`, numeric `id`, numeric `value`, `unit`, timezone-aware `recorded_at`)
 - `TemperatureUnit` - Enum constraint for temperature units (`C`, `F`, `K`)
 
 ## Database
