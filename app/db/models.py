@@ -6,6 +6,7 @@ from sqlalchemy import CheckConstraint, DateTime, Enum, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
+from app.enums import TemperatureUnit
 
 
 class Temperature(Base):
@@ -26,7 +27,11 @@ class Temperature(Base):
         server_default=text("1"),
     )
     unit: Mapped[str] = mapped_column(
-        Enum("C", "F", "K", name="temperature_unit", native_enum=False),
+        Enum(
+            *TemperatureUnit.options(),
+            name="temperature_unit",
+            native_enum=False,
+        ),
         nullable=False,
     )
     recorded_at: Mapped[datetime] = mapped_column(
