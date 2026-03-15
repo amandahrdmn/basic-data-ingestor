@@ -48,10 +48,27 @@ basic-data-ingestor/
 │       └── routes.py        # API route definitions
 ├── tests/
 │   ├── __init__.py
-│   ├── test_db_session.py
-│   ├── test_main.py         # Main API Test suite
-│   ├── test_migrations.py   # Alembic migration lifecycle tests
-│   └── test_temperature_conversions.py
+│   ├── conftest.py
+│   ├── api/
+│   │   ├── __init__.py
+│   │   ├── test_root_routes.py
+│   │   ├── test_schema_exports.py
+│   │   └── test_temperature_routes.py
+│   ├── conversions/
+│   │   ├── __init__.py
+│   │   └── test_fixed_point_to_decimal.py
+│   ├── db/
+│   │   ├── __init__.py
+│   │   └── test_session.py
+│   ├── docs/
+│   │   ├── __init__.py
+│   │   └── test_openapi_docs.py
+│   ├── enums/
+│   │   ├── __init__.py
+│   │   └── test_temperature_unit.py
+│   └── migrations/
+│       ├── __init__.py
+│       └── test_alembic_lifecycle.py
 ├── .github/
 │   └── workflows/
 │       └── ci.yml           # CI/CD pipeline
@@ -194,7 +211,7 @@ pytest
 pytest --cov=app --cov-report=html
 
 # Run specific test
-pytest tests/test_main.py::test_read_root -v
+pytest tests/api/test_root_routes.py::test_read_root -v
 ```
 
 ### Database Migrations
