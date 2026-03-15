@@ -27,6 +27,12 @@ basic-data-ingestor/
 ├── app/
 │   ├── __init__.py
 │   ├── main.py              # FastAPI application entry point
+│   ├── enums/
+│   │   ├── __init__.py
+│   │   └── temperature.py   # Shared enum definitions
+│   ├── docs/
+│   │   ├── __init__.py
+│   │   └── temperature.py   # Shared OpenAPI descriptions/examples
 │   ├── conversions/
 │   │   ├── __init__.py
 │   │   └── temperature.py   # Value/multiplier conversion helpers
@@ -34,6 +40,9 @@ basic-data-ingestor/
 │   │   ├── __init__.py
 │   │   ├── models.py        # SQLAlchemy ORM models
 │   │   └── session.py       # DB engine/session setup
+│   ├── schemas/
+│   │   ├── __init__.py
+│   │   ├── temperature.py   # Pydantic request/response schema models
 │   └── api/
 │       ├── __init__.py
 │       └── routes.py        # API route definitions
@@ -101,6 +110,51 @@ The API will be available at:
 - API: http://localhost:8000
 - Interactive docs: http://localhost:8000/docs
 - Alternative docs: http://localhost:8000/redoc
+
+## API Quick Reference
+
+For full schema details and interactive testing, use:
+- OpenAPI docs: http://localhost:8000/docs
+- OpenAPI schema JSON: http://localhost:8000/openapi.json
+
+### Routes
+
+| Method | Path | Status | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/` | `200` | Root hello-world response |
+| `GET` | `/items/{item_id}` | `200` | Optional `q` query param |
+| `POST` | `/temperature` | `201` | Validates payload and returns the validated payload |
+| `POST` | `/temperature` | `422` | Returned when payload validation fails |
+
+### cURL Examples
+
+```bash
+# Root
+curl -X GET "http://localhost:8000/"
+
+# Items endpoint with query param
+curl -X GET "http://localhost:8000/items/42?q=test"
+
+# Temperature create (valid)
+curl -X POST "http://localhost:8000/temperature" \
+	-H "Content-Type: application/json" \
+	-d '{
+		"sensor_name": "lab-probe-1",
+		"value": 25.3,
+		"unit": "C",
+		"recorded_at": "2026-03-15T12:00:00+00:00"
+	}'
+
+# Temperature create (invalid: naive timestamp -> 422)
+curl -X POST "http://localhost:8000/temperature" \
+	-H "Content-Type: application/json" \
+	-d '{
+		"sensor_name": "lab-probe-1",
+		"value": 25.3,
+		"unit": "C",
+		"recorded_at": "2026-03-15T12:00:00"
+	}'
+```
 
 ## Development
 
@@ -171,10 +225,10 @@ make db-downgrade
 - Production does not auto-downgrade after failed migration to avoid risky rollback on real data.
 - Temperature measurements use fixed-point storage (`value` + `multiplier`) instead of floats to reduce precision drift and keep deterministic numeric behavior.
 
-## API Endpoints
+## Schemas (Current)
 
-- `GET /` - Root endpoint returning hello world
-- `GET /items/{item_id}` - Example item endpoint with query parameters
+- `TemperatureCreateRequest` - Create payload contract for `POST /temperature` (`sensor_name`, numeric `value`, `unit`, optional timezone-aware `recorded_at`)
+- `TemperatureUnit` - Enum constraint for temperature units (`C`, `F`, `K`)
 
 ## Database
 

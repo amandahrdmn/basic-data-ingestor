@@ -40,8 +40,12 @@ def test_create_temperature_valid_payload() -> None:
     assert body["sensor_name"] == payload["sensor_name"]
     assert body["value"] == payload["value"]
     assert body["unit"] == payload["unit"]
-    returned_dt = datetime.fromisoformat(body["recorded_at"].replace("Z", "+00:00"))
-    expected_dt = datetime.fromisoformat(payload["recorded_at"])
+    recorded_at = body["recorded_at"]
+    assert isinstance(recorded_at, str)
+    returned_dt = datetime.fromisoformat(recorded_at.replace("Z", "+00:00"))
+    expected_recorded_at = payload["recorded_at"]
+    assert isinstance(expected_recorded_at, str)
+    expected_dt = datetime.fromisoformat(expected_recorded_at)
     assert returned_dt == expected_dt
 
 
@@ -60,7 +64,9 @@ def test_create_temperature_defaults_recorded_at() -> None:
     assert body["value"] == 30
     assert body["unit"] == "F"
     assert "recorded_at" in body
-    parsed_dt = datetime.fromisoformat(body["recorded_at"].replace("Z", "+00:00"))
+    recorded_at = body["recorded_at"]
+    assert isinstance(recorded_at, str)
+    parsed_dt = datetime.fromisoformat(recorded_at.replace("Z", "+00:00"))
     assert parsed_dt.tzinfo is not None
 
 
@@ -111,3 +117,21 @@ def test_create_temperature_rejects_naive_recorded_at() -> None:
     response = client.post("/temperature", json=payload)
 
     assert response.status_code == 422
+
+
+def test_docs_endpoint_is_available() -> None:
+    response = client.get("/docs")
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+
+
+def test_openapi_schema_includes_temperature_create_route() -> None:
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    schema = response.json()
+    assert "/temperature" in schema["paths"]
+    post_operation = schema["paths"]["/temperature"]["post"]
+    assert "201" in post_operation["responses"]
+    assert "422" in post_operation["responses"]
