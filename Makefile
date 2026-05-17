@@ -1,5 +1,8 @@
 .PHONY: install lint format format-check type test test-cov db-upgrade db-downgrade db-revision quality all clean run dev dev-auto pre-commit help
 
+ENV_FILE ?= .env
+PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
+
 help:
 	@echo "Available targets:"
 	@echo "  install       - Install package with dev dependencies"
@@ -21,34 +24,43 @@ help:
 	@echo "  clean         - Remove cache directories"
 
 install:
-	pip install -e .[dev]
+	$(PYTHON) -m pip install -e .[dev]
 
 lint:
-	ruff check .
+	$(PYTHON) -m ruff check .
 
 format:
-	black .
+	$(PYTHON) -m black .
 
 format-check:
-	black --check .
+	$(PYTHON) -m black --check .
 
 type:
-	mypy app tests
+	$(PYTHON) -m mypy app tests
 
 test:
-	pytest -q
+	$(PYTHON) -m pytest -q
 
 test-cov:
-	pytest --cov=app --cov-report=html --cov-report=term
+	$(PYTHON) -m pytest --cov=app --cov-report=html --cov-report=term
 	@echo "Coverage report generated in htmlcov/index.html"
 
 db-upgrade:
+	@APP_ENV_FILE="$(ENV_FILE)"; export APP_ENV_FILE; \
+	set -a; [ -f "$$APP_ENV_FILE" ] && . "$$APP_ENV_FILE"; set +a; \
+	echo "Using DATABASE_URL=$${DATABASE_URL:-sqlite:///./readings.sqlite3}"; \
 	alembic upgrade head
 
 db-downgrade:
+	@APP_ENV_FILE="$(ENV_FILE)"; export APP_ENV_FILE; \
+	set -a; [ -f "$$APP_ENV_FILE" ] && . "$$APP_ENV_FILE"; set +a; \
+	echo "Using DATABASE_URL=$${DATABASE_URL:-sqlite:///./readings.sqlite3}"; \
 	alembic downgrade -1
 
 db-revision:
+	@APP_ENV_FILE="$(ENV_FILE)"; export APP_ENV_FILE; \
+	set -a; [ -f "$$APP_ENV_FILE" ] && . "$$APP_ENV_FILE"; set +a; \
+	echo "Using DATABASE_URL=$${DATABASE_URL:-sqlite:///./readings.sqlite3}"; \
 	alembic revision --autogenerate -m "$(m)"
 
 quality: lint format-check type
@@ -56,14 +68,20 @@ quality: lint format-check type
 all: quality test
 
 run:
-	uvicorn app.main:app --host 0.0.0.0 --port 8000
+	@APP_ENV_FILE="$(ENV_FILE)"; export APP_ENV_FILE; \
+	set -a; [ -f "$$APP_ENV_FILE" ] && . "$$APP_ENV_FILE"; set +a; \
+	uvicorn app.main:app --host "$${API_HOST:-0.0.0.0}" --port "$${API_PORT:-8000}"
 
 dev:
-	uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+	@APP_ENV_FILE="$(ENV_FILE)"; export APP_ENV_FILE; \
+	set -a; [ -f "$$APP_ENV_FILE" ] && . "$$APP_ENV_FILE"; set +a; \
+	uvicorn app.main:app --reload --host "$${API_HOST:-0.0.0.0}" --port "$${API_PORT:-8000}"
 
 # Convenience-only local target: keep staging/production migrations in CI/CD deploy steps.
 dev-auto: db-upgrade
-	uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+	@APP_ENV_FILE="$(ENV_FILE)"; export APP_ENV_FILE; \
+	set -a; [ -f "$$APP_ENV_FILE" ] && . "$$APP_ENV_FILE"; set +a; \
+	uvicorn app.main:app --reload --host "$${API_HOST:-0.0.0.0}" --port "$${API_PORT:-8000}"
 
 pre-commit:
 	pre-commit install

@@ -28,6 +28,7 @@ htmlcov/
 
 # Environment variables
 .env
+.env.testing
 .env.local
 
 # IDE
