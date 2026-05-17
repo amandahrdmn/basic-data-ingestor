@@ -27,3 +27,18 @@ repos:
     hooks:
       - id: mypy
         args: [--ignore-missing-imports]
+
+  - repo: local
+    hooks:
+      - id: alembic-check
+        name: alembic check
+        entry: alembic check
+        language: system
+        pass_filenames: false
+        stages: [commit]
+      - id: test-file-naming-check
+        name: test file naming check
+        entry: python scripts/check_test_file_naming.py
+        language: system
+        pass_filenames: false
+        stages: [commit]

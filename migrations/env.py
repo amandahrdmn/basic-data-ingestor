@@ -1,17 +1,13 @@
 from __future__ import annotations
 
-import os
-
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.db import models
+from app.settings import get_database_url
 
 config = context.config
-
-database_url = os.getenv("DATABASE_URL")
-if database_url:
-    config.set_main_option("sqlalchemy.url", database_url)
+config.set_main_option("sqlalchemy.url", get_database_url())
 
 target_metadata = models.Base.metadata
 

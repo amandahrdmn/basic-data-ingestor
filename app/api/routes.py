@@ -1,19 +1,25 @@
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Body, status
+from fastapi import APIRouter, Body, Depends, status
+from sqlalchemy.orm import Session
 
-from app.docs.temperature import (
+from app.db.session import get_db
+from app.docs.errors.responses import ERROR_RESPONSES, VALIDATION_ERROR_RESPONSE_DOC
+from app.docs.temperature.create import (
     TEMPERATURE_CREATE_BODY_DESCRIPTION,
     TEMPERATURE_CREATE_BODY_OPENAPI_EXAMPLES,
     TEMPERATURE_CREATE_ROUTE_DESCRIPTION,
     TEMPERATURE_CREATE_ROUTE_SUMMARY,
-    TEMPERATURE_CREATE_VALIDATION_ERROR_DESCRIPTION,
+)
+from app.docs.temperature.read import (
     TEMPERATURE_READ_ROUTE_DESCRIPTION,
     TEMPERATURE_READ_ROUTE_SUMMARY,
 )
-from app.enums.temperature import TemperatureUnit
+from app.enums import TemperatureUnit
 from app.schemas import TemperatureCreateRequest, TemperatureReadResponse
+from app.services import store_temperature
 
 router = APIRouter()
 
@@ -30,14 +36,13 @@ def read_item(item_id: int, q: str | None = None):
 
 @router.post(
     "/temperature",
-    response_model=TemperatureCreateRequest,
+    response_model=TemperatureReadResponse,
     status_code=status.HTTP_201_CREATED,
     summary=TEMPERATURE_CREATE_ROUTE_SUMMARY,
     description=TEMPERATURE_CREATE_ROUTE_DESCRIPTION,
     responses={
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {
-            "description": TEMPERATURE_CREATE_VALIDATION_ERROR_DESCRIPTION
-        }
+        status.HTTP_422_UNPROCESSABLE_CONTENT: VALIDATION_ERROR_RESPONSE_DOC,
+        **ERROR_RESPONSES,
     },
 )
 def create_temperature(
@@ -48,8 +53,9 @@ def create_temperature(
             openapi_examples=TEMPERATURE_CREATE_BODY_OPENAPI_EXAMPLES,
         ),
     ],
-) -> TemperatureCreateRequest:
-    return payload
+    session: Annotated[Session, Depends(get_db)],
+) -> TemperatureReadResponse:
+    return store_temperature(payload, session)
 
 
 @router.get(
@@ -64,7 +70,7 @@ def read_temperature() -> list[TemperatureReadResponse]:
         TemperatureReadResponse(
             sensor_name="lab-probe-1",
             id=1,
-            value=36.5,
+            value=Decimal("36.5"),
             unit=TemperatureUnit.C,
             recorded_at=datetime(
                 2024, 6, 1, 12, 0, 0, tzinfo=timezone(timedelta(hours=8))
@@ -73,7 +79,7 @@ def read_temperature() -> list[TemperatureReadResponse]:
         TemperatureReadResponse(
             sensor_name="lab-probe-2",
             id=2,
-            value=98.6,
+            value=Decimal("98.6"),
             unit=TemperatureUnit.F,
             recorded_at=datetime(2024, 6, 1, 12, 5, 0, tzinfo=timezone.utc),
         ),

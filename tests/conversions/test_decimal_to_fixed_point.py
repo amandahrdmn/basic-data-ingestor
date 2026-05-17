@@ -2,7 +2,8 @@ from typing import Any
 
 import pytest
 
-from app.conversions.temperature import decimal_to_fixed_point
+from app.conversions import decimal_to_fixed_point
+from app.errors.errors import ConversionException
 
 
 def test_decimal_to_fixed_point_returns_expected_value_and_multiplier() -> None:
@@ -33,6 +34,15 @@ def test_decimal_to_fixed_point_can_return_multiplier_of_1_for_float() -> None:
     assert decimal_to_fixed_point(1200.0) == (1200, 1)
 
 
+def test_decimal_to_fixed_point_max_precision() -> None:
+    assert decimal_to_fixed_point(0.0000000000000001) == (1, 10000000000000000)
+
+
+def test_decimal_to_fixed_point_no_rounding_boundaries() -> None:
+    assert decimal_to_fixed_point(0.00000000000000005) == (5, 100000000000000000)
+    assert decimal_to_fixed_point(0.00000000000000015) == (15, 100000000000000000)
+
+
 def test_decimal_to_fixed_point_rejects_unexpected_non_integer_exponent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -53,7 +63,7 @@ def test_decimal_to_fixed_point_rejects_unexpected_non_integer_exponent(
         "app.conversions.temperature.Decimal", lambda value: _FakeDecimal(value)
     )
 
-    with pytest.raises(ValueError, match="value must be finite"):
+    with pytest.raises(ConversionException, match="Value must be finite."):
         decimal_to_fixed_point(1.23)
 
 
@@ -61,11 +71,11 @@ def test_decimal_to_fixed_point_rejects_unexpected_non_integer_exponent(
 def test_decimal_to_fixed_point_rejects_non_finite_values(
     decimal_value: float,
 ) -> None:
-    with pytest.raises(ValueError, match="value must be finite"):
+    with pytest.raises(ConversionException, match="Value must be finite."):
         decimal_to_fixed_point(decimal_value)
 
 
 @pytest.mark.parametrize("value", [None, [], {}, "25.3", True])
 def test_decimal_to_fixed_point_rejects_non_numeric_values(value: Any) -> None:
-    with pytest.raises(ValueError, match="value must be a float or int"):
+    with pytest.raises(ConversionException, match="Value must be a float or int."):
         decimal_to_fixed_point(value)
