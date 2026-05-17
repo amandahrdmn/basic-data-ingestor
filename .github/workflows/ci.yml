@@ -46,6 +46,8 @@ jobs:
         run: |
           mypy app tests
       - name: Alembic check
+        env:
+          APP_ENV_FILE: .env.testing
         run: |
           alembic check
       - name: Guard test env configuration
