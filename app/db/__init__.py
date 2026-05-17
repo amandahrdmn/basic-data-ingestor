@@ -1,3 +1,3 @@
-from app.db.session import DATABASE_URL, Base, SessionLocal, engine, get_db
+from app.db.session import Base, SessionLocal, engine, get_db
 
-__all__ = ["Base", "DATABASE_URL", "SessionLocal", "engine", "get_db"]
+__all__ = ["Base", "SessionLocal", "engine", "get_db"]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Annotated, Any, cast
 
 from pydantic import (
@@ -13,23 +14,37 @@ from pydantic import (
     StringConstraints,
 )
 
-from app.docs.temperature import (
+from app.docs.temperature.create import (
     TEMPERATURE_CREATE_MODEL_EXAMPLES,
+    TEMPERATURE_CREATE_VALUE_DESCRIPTION,
+    TEMPERATURE_CREATE_VALUE_EXAMPLES,
+)
+from app.docs.temperature.model import (
     TEMPERATURE_ID_DESCRIPTION,
     TEMPERATURE_ID_EXAMPLES,
-    TEMPERATURE_READ_MODEL_EXAMPLES,
     TEMPERATURE_RECORDED_AT_DESCRIPTION,
     TEMPERATURE_RECORDED_AT_EXAMPLES,
     TEMPERATURE_SENSOR_NAME_DESCRIPTION,
     TEMPERATURE_SENSOR_NAME_EXAMPLES,
     TEMPERATURE_UNIT_DESCRIPTION,
     TEMPERATURE_UNIT_EXAMPLES,
-    TEMPERATURE_VALUE_DESCRIPTION,
-    TEMPERATURE_VALUE_EXAMPLES,
+)
+from app.docs.temperature.read import (
+    TEMPERATURE_READ_MODEL_EXAMPLES,
+    TEMPERATURE_READ_VALUE_DESCRIPTION,
+    TEMPERATURE_READ_VALUE_EXAMPLES,
 )
 from app.enums import TemperatureUnit
 
-SensorName = Annotated[str, StringConstraints(strict=True, max_length=128)]
+SensorName = Annotated[
+    str,
+    StringConstraints(
+        strict=True,
+        max_length=128,
+        min_length=1,
+        strip_whitespace=True,
+    ),
+]
 
 
 class TemperatureCreateRequest(BaseModel):
@@ -43,8 +58,8 @@ class TemperatureCreateRequest(BaseModel):
         examples=TEMPERATURE_SENSOR_NAME_EXAMPLES,
     )
     value: StrictInt | StrictFloat = Field(
-        description=TEMPERATURE_VALUE_DESCRIPTION,
-        examples=TEMPERATURE_VALUE_EXAMPLES,
+        description=TEMPERATURE_CREATE_VALUE_DESCRIPTION,
+        examples=TEMPERATURE_CREATE_VALUE_EXAMPLES,
     )
     unit: TemperatureUnit = Field(
         description=TEMPERATURE_UNIT_DESCRIPTION,
@@ -71,9 +86,9 @@ class TemperatureReadResponse(BaseModel):
         description=TEMPERATURE_ID_DESCRIPTION,
         examples=TEMPERATURE_ID_EXAMPLES,
     )
-    value: StrictInt | StrictFloat = Field(
-        description=TEMPERATURE_VALUE_DESCRIPTION,
-        examples=TEMPERATURE_VALUE_EXAMPLES,
+    value: Decimal = Field(
+        description=TEMPERATURE_READ_VALUE_DESCRIPTION,
+        examples=TEMPERATURE_READ_VALUE_EXAMPLES,
     )
     unit: TemperatureUnit = Field(
         description=TEMPERATURE_UNIT_DESCRIPTION,
