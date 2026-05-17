@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import cast
 
 from starlette.config import Config
 
@@ -37,4 +38,4 @@ DEFAULT_DATABASE_URL = "sqlite:///./readings.sqlite3"
 
 
 def get_database_url() -> str:
-    return _config("DATABASE_URL", cast=str, default=DEFAULT_DATABASE_URL)
+    return cast(str, _config("DATABASE_URL", cast=str, default=DEFAULT_DATABASE_URL))
