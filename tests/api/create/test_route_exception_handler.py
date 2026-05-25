@@ -1,4 +1,5 @@
-from typing import Protocol, cast
+from collections.abc import Generator
+from typing import Any, Protocol, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -7,13 +8,44 @@ from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.db.session import get_db
 from app.errors.errors import TemperatureServiceException
 from tests.api.create.helpers import (
     assert_error_response,
     build_temperature_payload,
     post_temperature,
 )
+
+# isolate_dependency_overrides is applied module-wide because
+# setup_exception_handler_tests injects its own get_db override directly into
+# app.dependency_overrides. Without per-test isolation, that override can persist
+# into subsequent tests — including the overrides set by the client/error_client
+# fixtures themselves. The isolation fixture saves and restores
+# app.dependency_overrides around every test in this module.
+pytestmark = pytest.mark.usefixtures("isolate_dependency_overrides")
+
+
+def _assert_validation_error_response(
+    body: dict[str, Any],
+    *,
+    request_id: str | None = None,
+) -> None:
+    assert body["error"] == "ValidationError"
+    assert body["status_code"] == 422
+    assert body["request_id"] == request_id
+
+
+def _assert_internal_server_error_response(
+    body: dict[str, Any],
+    *,
+    request_id: str | None = None,
+) -> None:
+    assert_error_response(
+        body,
+        error="InternalServerError",
+        status_code=500,
+        detail="An unexpected error occurred. Please try again later.",
+        request_id=request_id,
+    )
 
 
 class ExceptionSetup(Protocol):
@@ -29,15 +61,18 @@ class ExceptionSetup(Protocol):
 @pytest.fixture
 def setup_exception_handler_tests(
     mocker: MockerFixture,
-) -> ExceptionSetup:
+) -> Generator[ExceptionSetup, None, None]:
+    from app.db.session import get_db
+    from app.main import app
+
+    injected_key: list[Any] = []
+
     def _setup(
         *,
         exception_class: type[Exception] = HTTPException,
         status_code: int = 500,
         detail: str = "An unexpected error occurred. Please try again later.",
     ) -> MagicMock:
-        from app.main import app
-
         mock_session = cast(MagicMock, mocker.MagicMock())
 
         if exception_class == HTTPException:
@@ -54,13 +89,14 @@ def setup_exception_handler_tests(
             yield mock_session
 
         app.dependency_overrides[get_db] = override_get_db
-
+        injected_key.append(get_db)
         return mock_session
 
-    return _setup
-
-
-pytestmark = pytest.mark.usefixtures("isolate_dependency_overrides")
+    try:
+        yield _setup
+    finally:
+        for key in injected_key:
+            app.dependency_overrides.pop(key, None)
 
 
 def test_validation_exception_handler_handles_validation_error(
@@ -73,9 +109,7 @@ def test_validation_exception_handler_handles_validation_error(
     assert response.status_code == 422
 
     body = response.json()
-    assert body["error"] == "ValidationError"
-    assert body["status_code"] == 422
-    assert body["request_id"] is None
+    _assert_validation_error_response(body)
 
     assert len(body["detail"]) == 1
     assert body["detail"][0]["input"] == payload["unit"]
@@ -100,9 +134,7 @@ def test_validation_exception_handler_handles_temperature_conversion_error(
     assert response.status_code == 422
 
     body = response.json()
-    assert body["error"] == "ValidationError"
-    assert body["status_code"] == 422
-    assert body["request_id"] is None
+    _assert_validation_error_response(body)
     assert body["detail"] == (
         "Invalid temperature value. "
         "Please ensure the value is a valid decimal number."
@@ -125,9 +157,7 @@ def test_validation_exception_handler_returns_request_id_in_response(
     assert response.status_code == 422
 
     body = response.json()
-    assert body["error"] == "ValidationError"
-    assert body["status_code"] == 422
-    assert body["request_id"] == request_id
+    _assert_validation_error_response(body, request_id=request_id)
 
 
 @pytest.mark.parametrize(
@@ -276,13 +306,21 @@ def test_http_exception_handler_returns_request_id_in_response(
     ) not in response.json()["detail"]
 
 
+@pytest.mark.parametrize(
+    "db_error_detail",
+    [
+        pytest.param("DB error.", id="with-message"),
+        pytest.param("", id="without-message"),
+    ],
+)
 def test_exception_handler_handles_sqlalchemy_error(
     setup_exception_handler_tests: ExceptionSetup,
     error_client: TestClient,
+    db_error_detail: str,
 ) -> None:
     mock_session = setup_exception_handler_tests(
         exception_class=SQLAlchemyError,
-        detail="DB error.",
+        detail=db_error_detail,
     )
 
     payload = build_temperature_payload(
@@ -294,44 +332,7 @@ def test_exception_handler_handles_sqlalchemy_error(
     response = post_temperature(error_client, payload=payload)
 
     assert response.status_code == 500
-
-    assert_error_response(
-        response.json(),
-        error="InternalServerError",
-        status_code=500,
-        detail="An unexpected error occurred. Please try again later.",
-        request_id=None,
-    )
-
-    mock_session.rollback.assert_called_once()
-
-
-def test_exception_handler_handles_sqlalchemy_error_without_message(
-    setup_exception_handler_tests: ExceptionSetup,
-    error_client: TestClient,
-) -> None:
-    mock_session = setup_exception_handler_tests(
-        exception_class=SQLAlchemyError,
-        detail="",
-    )
-
-    payload = build_temperature_payload(
-        sensor_name="lab-probe-6",
-        value=22.3,
-        recorded_at=None,
-    )
-
-    response = post_temperature(error_client, payload=payload)
-
-    assert response.status_code == 500
-
-    assert_error_response(
-        response.json(),
-        error="InternalServerError",
-        status_code=500,
-        detail="An unexpected error occurred. Please try again later.",
-        request_id=None,
-    )
+    _assert_internal_server_error_response(response.json())
 
     mock_session.rollback.assert_called_once()
 
@@ -354,14 +355,7 @@ def test_exception_handler_handles_temperature_service_exception(
     response = post_temperature(error_client, payload=payload)
 
     assert response.status_code == 500
-
-    assert_error_response(
-        response.json(),
-        error="InternalServerError",
-        status_code=500,
-        detail="An unexpected error occurred. Please try again later.",
-        request_id=None,
-    )
+    _assert_internal_server_error_response(response.json())
 
 
 def test_exception_handler_handles_generic_exception(
@@ -379,14 +373,7 @@ def test_exception_handler_handles_generic_exception(
     response = post_temperature(error_client, payload=payload)
 
     assert response.status_code == 500
-
-    assert_error_response(
-        response.json(),
-        error="InternalServerError",
-        status_code=500,
-        detail="An unexpected error occurred. Please try again later.",
-        request_id=None,
-    )
+    _assert_internal_server_error_response(response.json())
 
 
 def test_exception_handler_does_not_leak_exception_message(
@@ -407,14 +394,7 @@ def test_exception_handler_does_not_leak_exception_message(
     response = post_temperature(error_client, payload=payload)
 
     assert response.status_code == 500
-
-    assert_error_response(
-        response.json(),
-        error="InternalServerError",
-        status_code=500,
-        detail="An unexpected error occurred. Please try again later.",
-        request_id=None,
-    )
+    _assert_internal_server_error_response(response.json())
 
     assert "DB error" not in response.json()["detail"]
 
@@ -440,11 +420,4 @@ def test_generic_exception_handler_returns_request_id_in_response(
     )
 
     assert response.status_code == 500
-
-    assert_error_response(
-        response.json(),
-        error="InternalServerError",
-        status_code=500,
-        detail="An unexpected error occurred. Please try again later.",
-        request_id=request_id,
-    )
+    _assert_internal_server_error_response(response.json(), request_id=request_id)

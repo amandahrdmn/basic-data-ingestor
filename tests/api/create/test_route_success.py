@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -133,12 +134,14 @@ _test_payloads = [
     "payload",
     _test_payloads,
 )
-def test_create_temperature_valid_payload(client: TestClient, payload: dict) -> None:
+def test_create_temperature_valid_payload(
+    client: TestClient,
+    payload: dict[str, Any],
+) -> None:
     payload = build_temperature_payload(**payload)
 
     response = post_temperature(client, payload=payload)
 
-    # assertions for response (returns TemperatureReadResponse)
     assert response.status_code == 201
     body = response.json()
     returned_dt = assert_created_temperature_response(body, expected_payload=payload)
@@ -156,7 +159,7 @@ def test_create_temperature_valid_payload(client: TestClient, payload: dict) -> 
 def test_create_temperature_persists_in_db(
     client: TestClient,
     db: Session,
-    payload: dict,
+    payload: dict[str, Any],
 ) -> None:
     payload = build_temperature_payload(**payload)
 
@@ -165,7 +168,6 @@ def test_create_temperature_persists_in_db(
     assert response.status_code == 201
     body = response.json()
 
-    # db persistence assertions
     db_temperature = db.get(Temperature, body["id"])
 
     expected_value, multiplier = decimal_to_fixed_point(payload["value"])
@@ -207,13 +209,9 @@ def test_create_temperature_repeated_inserts_succeeds(client: TestClient) -> Non
 
 
 def test_create_temperature_concurrent_inserts_succeed_with_unique_ids(
-    db: Session,
+    isolated_concurrency_app,
 ) -> None:
-    from app.main import create_app
-
-    # Use a fresh app instance for this concurrency test to avoid shared
-    # singleton state between tests (e.g., dependency overrides).
-    app = create_app()
+    app, isolated_session_factory = isolated_concurrency_app
 
     request_count = 10
     start_barrier = Barrier(request_count)
@@ -250,8 +248,9 @@ def test_create_temperature_concurrent_inserts_succeed_with_unique_ids(
     assert len(set(ids)) == request_count
     assert len(id_to_sensor) == request_count
 
-    for record_id in ids:
-        record = db.get(Temperature, record_id)
-        assert record is not None
-        assert isinstance(record, Temperature)
-        assert record.sensor_name == id_to_sensor[record_id]
+    with isolated_session_factory() as verify_session:
+        for record_id in ids:
+            record = verify_session.get(Temperature, record_id)
+            assert record is not None
+            assert isinstance(record, Temperature)
+            assert record.sensor_name == id_to_sensor[record_id]

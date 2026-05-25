@@ -14,20 +14,17 @@ def test_read_temperature_returns_all_existing_records(client: TestClient) -> No
 
     records = [TemperatureReadResponse.model_validate(item) for item in body]
 
-    record1 = records[0]
-    assert record1.sensor_name == "lab-probe-1"
-    assert record1.id == 1
-    assert float(record1.value) == 36.5
-    assert isinstance(record1.unit, TemperatureUnit)
-    assert record1.unit == TemperatureUnit.C
-    assert record1.recorded_at.tzinfo is not None
-    assert record1.recorded_at.isoformat() == "2024-06-01T12:00:00+08:00"
+    expected_records = [
+        ("lab-probe-1", 1, 36.5, TemperatureUnit.C, "2024-06-01T12:00:00+08:00"),
+        ("lab-probe-2", 2, 98.6, TemperatureUnit.F, "2024-06-01T12:05:00+00:00"),
+    ]
 
-    record2 = records[1]
-    assert record2.sensor_name == "lab-probe-2"
-    assert record2.id == 2
-    assert float(record2.value) == 98.6
-    assert isinstance(record2.unit, TemperatureUnit)
-    assert record2.unit == TemperatureUnit.F
-    assert record2.recorded_at.tzinfo is not None
-    assert record2.recorded_at.isoformat() == "2024-06-01T12:05:00+00:00"
+    for record, expected in zip(records, expected_records, strict=True):
+        sensor_name, record_id, value, unit, recorded_at_iso = expected
+        assert record.sensor_name == sensor_name
+        assert record.id == record_id
+        assert float(record.value) == value
+        assert isinstance(record.unit, TemperatureUnit)
+        assert record.unit == unit
+        assert record.recorded_at.tzinfo is not None
+        assert record.recorded_at.isoformat() == recorded_at_iso

@@ -1,3 +1,5 @@
+import pytest
+
 from app.errors.messages import (
     CONVERSION_FAILURE,
     TEMPERATURE_SERVICE_ERROR,
@@ -5,33 +7,47 @@ from app.errors.messages import (
 )
 
 
-def test_conversion_exception_default_message():
+@pytest.mark.parametrize(
+    ("exception_name", "default_message"),
+    [
+        pytest.param("ConversionException", CONVERSION_FAILURE, id="conversion"),
+        pytest.param(
+            "TemperatureServiceException",
+            TEMPERATURE_SERVICE_ERROR,
+            id="service",
+        ),
+        pytest.param(
+            "TemperatureValidationException",
+            TEMPERATURE_VALIDATION_ERROR,
+            id="validation",
+        ),
+    ],
+)
+def test_error_class_default_messages(
+    exception_name: str,
+    default_message: str,
+) -> None:
     from app.errors import errors
 
-    exc = errors.ConversionException()
-    assert str(exc) == CONVERSION_FAILURE
+    exception_class = getattr(errors, exception_name)
+    exc = exception_class()
+    assert str(exc) == default_message
 
 
-def test_conversion_exception_custom_message():
+@pytest.mark.parametrize(
+    "exception_name",
+    [
+        pytest.param("ConversionException", id="conversion"),
+        pytest.param("TemperatureServiceException", id="service"),
+        pytest.param("TemperatureValidationException", id="validation"),
+    ],
+)
+def test_error_class_custom_messages(exception_name: str) -> None:
     from app.errors import errors
 
-    custom_message = "Custom conversion error message."
-    exc = errors.ConversionException(custom_message)
-    assert str(exc) == custom_message
-
-
-def test_temperature_service_exception_default_message():
-    from app.errors import errors
-
-    exc = errors.TemperatureServiceException()
-    assert str(exc) == TEMPERATURE_SERVICE_ERROR
-
-
-def test_temperature_service_exception_custom_message():
-    from app.errors import errors
-
-    custom_message = "Custom temperature service error message."
-    exc = errors.TemperatureServiceException(custom_message)
+    exception_class = getattr(errors, exception_name)
+    custom_message = f"Custom message for {exception_name}"
+    exc = exception_class(custom_message)
     assert str(exc) == custom_message
 
 
@@ -52,21 +68,6 @@ def test_temperature_not_found_exception_custom_message():
     assert str(exc) == custom_message
 
 
-def test_temperature_validation_exception_default_message():
-    from app.errors import errors
-
-    exc = errors.TemperatureValidationException()
-    assert str(exc) == TEMPERATURE_VALIDATION_ERROR
-
-
-def test_temperature_validation_exception_custom_message():
-    from app.errors import errors
-
-    custom_message = "Custom temperature validation error message."
-    exc = errors.TemperatureValidationException(custom_message)
-    assert str(exc) == custom_message
-
-
 def test_error_classes_parametrized_default_and_custom_messages():
     from app.errors import errors
 
@@ -77,11 +78,9 @@ def test_error_classes_parametrized_default_and_custom_messages():
     ]
 
     for error_class in error_classes:
-        # Test default message
         exc_default = error_class()
         assert str(exc_default) != ""
 
-        # Test custom message
         custom_message = f"Custom message for {error_class.__name__}"
         exc_custom = error_class(custom_message)
         assert str(exc_custom) == custom_message

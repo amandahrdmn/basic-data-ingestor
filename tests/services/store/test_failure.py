@@ -54,8 +54,24 @@ def test_service_raises_TemperatureValidationException_for_invalid_value(
     mock_session.rollback.assert_not_called()
 
 
-def test_service_raises_TemperatureServiceException_and_rolls_back_db_for_db_error_with_message(  # noqa: E501
+@pytest.mark.parametrize(
+    ("exception_message", "match_pattern"),
+    [
+        pytest.param("Database error", "Database error", id="with-message"),
+        pytest.param(
+            None,
+            (
+                "An unexpected error occurred while storing the "
+                "temperature reading. Please try again later."
+            ),
+            id="without-message",
+        ),
+    ],
+)
+def test_service_raises_TemperatureServiceException_and_rolls_back_db_for_db_error(
     setup_mock_session: typing.Callable[..., typing.Any],
+    exception_message: str | None,
+    match_pattern: str,
 ) -> None:
     payload = TemperatureCreateRequest(
         sensor_name="Test Sensor",
@@ -66,36 +82,10 @@ def test_service_raises_TemperatureServiceException_and_rolls_back_db_for_db_err
 
     mock_session = setup_mock_session(
         exception_class=SQLAlchemyError,
-        exception_message="Database error",
+        exception_message=exception_message,
     )
 
-    with pytest.raises(TemperatureServiceException, match="Database error"):
-        store_temperature(payload, mock_session)
-
-    assert (
-        mock_session.rollback.called
-    ), "Expected session.rollback() to be called on DB error"
-
-
-def test_service_raises_TemperatureServiceException_and_rolls_back_db_for_db_error_without_message(  # noqa: E501
-    setup_mock_session: typing.Callable[..., typing.Any],
-) -> None:
-    payload = TemperatureCreateRequest(
-        sensor_name="Test Sensor",
-        value=23.5,
-        unit=TemperatureUnit.C,
-        recorded_at=datetime.fromisoformat("2026-03-15T12:00:00+00:00"),
-    )
-
-    mock_session = setup_mock_session(exception_class=SQLAlchemyError)
-
-    with pytest.raises(
-        TemperatureServiceException,
-        match=(
-            "An unexpected error occurred while storing the "
-            "temperature reading. Please try again later."
-        ),
-    ):
+    with pytest.raises(TemperatureServiceException, match=match_pattern):
         store_temperature(payload, mock_session)
 
     assert (
