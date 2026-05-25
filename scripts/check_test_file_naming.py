@@ -4,6 +4,11 @@ from pathlib import Path
 
 
 def is_allowed(path: Path) -> bool:
+    # Shared fixture/plugin modules in tests/fixtures are support code, not test
+    # modules, so they are exempt from test_<behavior>.py naming.
+    if "fixtures" in path.parts and "tests" in path.parts:
+        return True
+
     name = path.name
     if name in {"__init__.py", "conftest.py", "helpers.py"}:
         return True
