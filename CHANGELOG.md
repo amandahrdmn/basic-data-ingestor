@@ -7,12 +7,14 @@
 - Updated CI to run both parallel and serial test modes on every push/PR, and to publish JUnit + coverage artifacts.
 - Split CI into focused jobs: `quality-check`, `migration-verify`, `test-runs`, `dependency-audit`, and `production-migrate`.
 - Adopted a migration-first, rollback-isolated SQLite test lifecycle in bootstrap and fixture flow.
+- Upgraded runtime dependencies to `fastapi[standard]==0.136.3`, `starlette>=1.0.1`, and `idna>=3.15`.
 
 ### Fixed
 - Hardened pytest database safety checks to block SQLite URLs that resolve to app/production-equivalent paths (including relative/absolute aliasing, query/fragment variants, percent-encoding, and symlinked paths).
 - Preserved primary setup/migration failures during lifecycle teardown while still performing safe cleanup/reset.
 - Corrected rollback-isolation verification ordering so assertions run after DB teardown where applicable.
 - Removed stale README route examples and synchronized the documented project/test structure with the current codebase.
+- Ensured CI `quality-check` runs `alembic upgrade head` before `alembic check` so migration-state validation executes against an up-to-date schema.
 
 ### Refactored
 - Extracted pytest bootstrap/lifecycle/client/settings/dependency utilities into dedicated modules under `tests/fixtures/`, wired through `pytest_plugins` in `tests/conftest.py`.
