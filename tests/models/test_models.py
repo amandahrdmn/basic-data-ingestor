@@ -128,7 +128,6 @@ def test_temperature_model_rejects_null_required_field(db: Session):
 
 
 def test_temperature_model_negative_multiplier_rejected():
-    # @validates fires at assignment time, not commit
     with pytest.raises(ValueError, match="Multiplier must be greater than 0"):
         Temperature(
             sensor_name="test_sensor_negative_multiplier",
@@ -140,7 +139,6 @@ def test_temperature_model_negative_multiplier_rejected():
 
 
 def test_temperature_model_zero_multiplier_rejected():
-    # @validates fires at assignment time, not commit
     with pytest.raises(ValueError, match="Multiplier must be greater than 0"):
         Temperature(
             sensor_name="test_sensor_zero_multiplier",

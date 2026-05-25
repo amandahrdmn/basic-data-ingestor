@@ -67,15 +67,21 @@ basic-data-ingestor/
 │   ├── __init__.py
 │   ├── conftest.py
 │   ├── api/
+│   │   ├── create/
+│   │   └── read/
 │   ├── conversions/
 │   ├── db/
 │   ├── docs/
 │   ├── enums/
 │   ├── errors/
+│   ├── fixtures/        # shared pytest fixtures
+│   ├── integration/     # cross-fixture integration tests
 │   ├── migrations/
 │   ├── models/
 │   ├── services/
-│   └── settings/
+│   │   └── store/
+│   ├── test_fixtures/   # tests for the fixture helpers themselves
+│   └── test_settings/   # tests for settings loading and safety
 ├── .github/
 │   └── workflows/
 │       └── ci.yml           # CI/CD pipeline
@@ -118,6 +124,12 @@ cp .env.testing.example .env.testing
 # in .env
 ```
 
+If you want to validate the full project before running the API, use:
+
+```bash
+make all
+```
+
 ### Running the API
 
 ```bash
@@ -144,13 +156,21 @@ For full schema details and interactive testing, use:
 - OpenAPI docs: http://localhost:8000/docs
 - OpenAPI schema JSON: http://localhost:8000/openapi.json
 
+## What This Project Demonstrates
+
+- FastAPI application structure with service-layer separation and shared schemas.
+- Alembic-backed persistence with a single source of truth for migrations.
+- Deterministic temperature conversion using fixed-point storage instead of floats.
+- A rollback-isolated, migration-driven test database lifecycle for reliable local and CI runs.
+- xdist-safe parallel testing with per-worker SQLite database files.
+- Sanitized API error envelopes that avoid leaking internal details to clients.
+
 ### Routes
 
 | Method | Path | Status | Notes |
 | --- | --- | --- | --- |
 | `GET` | `/` | `200` | Root hello-world response |
-| `GET` | `/items/{item_id}` | `200` | Optional `q` query param |
-| `GET` | `/temperature` | `200` | Returns all temperature readings Note: The GET endpoint currently returns mock data. Real database reading will be implemented in v0.2. |
+| `GET` | `/temperature` | `200` | Returns all temperature readings. Currently backed by demo data until the DB read route lands. |
 | `POST` | `/temperature` | `201` | Validates payload, stores, then returns the reading |
 | `POST` | `/temperature` | `400` | Normalized client error envelope (non-allowlisted 4xx) |
 | `POST` | `/temperature` | `401` | Allowlisted unauthorized error envelope |
@@ -175,9 +195,6 @@ For full schema details and interactive testing, use:
 ```bash
 # Root
 curl -X GET "http://localhost:8000/"
-
-# Items endpoint with query param
-curl -X GET "http://localhost:8000/items/42?q=test"
 
 # Temperature read endpoint
 curl -X GET "http://localhost:8000/temperature"
@@ -246,23 +263,103 @@ pytest tests/api/test_root_routes.py::test_read_root -v
 
 Pytest automatically loads `.env.testing` via the test bootstrap and injects its values into the test process. If you need a different test config, set `APP_ENV_FILE` before running `pytest`.
 
-Test bootstrap database safety behavior:
+The Makefile provides the same entrypoints used by CI, and each target accepts extra pytest flags via `PYTEST_ARGS`:
+
+```bash
+make test PYTEST_ARGS="-q tests/api/test_root_routes.py"
+make test-serial PYTEST_ARGS="--junitxml=test-results-serial.xml"
+```
+
+### SQLite Test Scope (Current)
+
+The current test harness is designed around file-backed SQLite databases. It does four things end to end: removes any stale test DB file, runs Alembic migrations to create a fresh schema, executes each test inside a rollback-backed transaction, and deletes the test DB file at teardown.
+
+The safety rails are:
 
 - If `DATABASE_URL` is unset, pytest defaults to `sqlite:///./test_readings.sqlite3`.
-- If `DATABASE_URL` matches the app default DB URL (`sqlite:///./readings.sqlite3`), pytest fails fast.
-- If `PRODUCTION_DATABASE_URL` is set and `DATABASE_URL` matches it, pytest fails fast.
+- If `DATABASE_URL` is the same SQLite database as the app default DB URL (`sqlite:///./readings.sqlite3`) after path normalization, pytest fails fast.
+- If `PRODUCTION_DATABASE_URL` is set and `DATABASE_URL` points to that same database after normalization, pytest fails fast.
+- If `PYTEST_XDIST_WORKER` is set, any file-backed SQLite test DB URL is suffixed per worker so parallel runs do not share the same file.
 - Any other explicit `DATABASE_URL` value is allowed, so custom local test DBs still work.
+
+If you later move this harness to PostgreSQL/MySQL, keep the same guarantees but swap file deletion for schema/database cleanup, and provision isolated databases or schemas per test run and per worker.
+
+This scope is intentional: it keeps the current project concise while still demonstrating parallel-safe test bootstrapping, migration-driven setup, and per-test isolation.
 
 CI test guards:
 
 - CI asserts that `APP_ENV_FILE=.env.testing` is set and that `.env.testing` exists before tests run.
 - CI enforces minimum app coverage with `--cov-fail-under=95`.
 - CI runs an app startup smoke check (`from app.main import app`) before quality checks.
+- CI runs tests in both modes: parallel (with coverage) and serial (`make test-serial`) for deterministic reproducibility checks.
 
 Test naming convention:
 
 - Name test modules by behavior, using `test_<behavior>.py` (for example, `test_database_url_safety.py`).
 - This convention is enforced by a shared checker script in both pre-commit and CI.
+
+## Architecture & Testing Strategy
+
+- Application settings resolve from a single env-file-aware settings module (`app/settings.py`).
+
+**Settings dynamism policy:**
+
+- `DATABASE_URL` is always read dynamically via `get_database_url()`, so tests and runtime code can monkeypatch it and see changes immediately.
+- All other settings (`APP_NAME`, `DEBUG`, `API_HOST`, `API_PORT`, etc.) are loaded once at import time and are frozen for the process lifetime. If you need to change these in tests, you must reload the module or refactor them to use getter functions.
+
+This pattern is intentional: most settings are static for the app lifetime, but `DATABASE_URL` is dynamic to support test isolation and DB switching.
+
+- The test suite bootstraps a disposable SQLite database from `.env.testing`, migrates it before tests run, and isolates each test inside a rollback-backed transaction.
+- Parallel test runs are xdist-safe: file-backed SQLite URLs are worker-suffixed so workers never share the same database file.
+- Error responses are normalized and sanitized through shared handlers, which keeps API output stable while avoiding leakage of internal exception details.
+
+## Roadmap Snapshot
+
+This list is ordered by current implementation priority, but the sequence may change if later dependencies or product considerations make a different order more practical.
+
+### Delivered
+
+- [x] Initial SQLite persistence foundation.
+- [x] SQLAlchemy session/base and temperature model.
+- [x] Alembic setup plus first migration.
+- [x] DB/session/conversion/migration tests.
+- [x] CI migration verification.
+- [x] Packaging discovery fix and green CI.
+- [x] Request/response schemas for temperature create/read.
+- [x] Create endpoint with fixed-point write conversion and validation.
+- [x] Service layer between routes and DB session logic.
+- [x] Consistent API error response shape across endpoints.
+- [x] Dependency cleanup and env config standardization.
+- [x] Transactional/rollback behavior tests for write failures.
+- [x] Endpoint-level tests for happy path + validation.
+- [x] Test DB lifecycle flow implemented (stale DB cleanup, migration-first setup, per-test rollback isolation, teardown cleanup).
+- [x] Parallel-testing behavior implemented and validated (xdist-safe worker DB isolation).
+
+### Planned Next
+
+- [ ] Add request-ID middleware (generate when missing and sanitize incoming header values).
+- [ ] Add logging middleware to capture request/error context before client-facing sanitization.
+- [ ] Add a health endpoint to verify DB connectivity.
+- [ ] Add GET `/temperature/{id}` for individual readings.
+- [ ] Add response schemas for list/summary.
+- [ ] Update GET `/temperature` to read from the database.
+- [ ] Add list endpoint with pagination and simple filters.
+- [ ] Add summary endpoint with fixed-point-safe statistics.
+- [ ] Review and tune DB indexes after list/summary query patterns are finalized.
+
+### Final Polish
+
+- [ ] Tighten quick-start/API flow and README narrative.
+- [ ] Review commit history for logical feature slices.
+- [ ] Add any final recruiter-facing polish before sharing publicly.
+
+### Definition Of Done
+
+- [ ] All tests pass locally and in CI.
+- [ ] Lint and type checks pass.
+- [ ] Endpoints are documented and examples are verified.
+- [ ] Migration up/down cycle remains green.
+- [ ] Final reviewer pass is completed.
 
 ### Database Migrations
 
@@ -281,10 +378,19 @@ make db-upgrade ENV_FILE=.env.testing
 
 ### Production Migration Automation
 
-- CI first verifies migration compatibility on a disposable DB:
-	- `alembic upgrade head` → `pytest -q` → `alembic downgrade base` → `alembic upgrade head`
-- CI includes a required dependency vulnerability audit (`pip-audit`).
-- Production migration runs only on push to `main`/`master` and only after verification passes.
+CI uses a five-job dependency graph:
+
+- `quality-check`, `dependency-audit`, and `migration-verify` all run in parallel on every push/PR.
+- `test-runs` (parallel with coverage + serial) runs only after both `quality-check` and `migration-verify` pass.
+- `production-migrate` runs only after `test-runs` passes, and only on push to `main`/`master`.
+
+`migration-verify` verifies migration compatibility on a disposable DB:
+- `alembic upgrade head` → `alembic downgrade base`
+
+`test-runs` runs the full test suite twice: once in the default parallel mode (with `--cov-fail-under=95`) and once serially via `make test-serial`.
+
+`dependency-audit` runs `pip-audit` independently and does not gate `test-runs`.
+- Production migration runs only on push to `main`/`master` and only after both `test-runs` and `dependency-audit` pass.
 - Set repository secret `PRODUCTION_DATABASE_URL` for the production migration job.
 - If the secret is missing/empty, the production migration job fails fast.
 - Production job does **not** auto-downgrade after failure (safer default for real data).

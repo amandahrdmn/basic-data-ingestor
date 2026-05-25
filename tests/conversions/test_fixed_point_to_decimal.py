@@ -6,16 +6,20 @@ from app.conversions import fixed_point_to_decimal
 from app.errors.errors import ConversionException
 
 
-def test_fixed_point_to_decimal_returns_expected_decimal() -> None:
-    assert fixed_point_to_decimal(253, 10) == Decimal("25.3")
-
-
-def test_fixed_point_to_decimal_supports_negative_values() -> None:
-    assert fixed_point_to_decimal(-55, 10) == Decimal("-5.5")
-
-
-def test_fixed_point_conversion_is_precise() -> None:
-    assert fixed_point_to_decimal(123456789, 1000000) == Decimal("123.456789")
+@pytest.mark.parametrize(
+    ("value", "multiplier", "expected"),
+    [
+        pytest.param(253, 10, Decimal("25.3"), id="basic"),
+        pytest.param(-55, 10, Decimal("-5.5"), id="negative"),
+        pytest.param(123456789, 1000000, Decimal("123.456789"), id="precise"),
+    ],
+)
+def test_fixed_point_to_decimal_conversions(
+    value: int,
+    multiplier: int,
+    expected: Decimal,
+) -> None:
+    assert fixed_point_to_decimal(value, multiplier) == expected
 
 
 @pytest.mark.parametrize("multiplier", [0, -1])

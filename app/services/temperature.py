@@ -46,9 +46,10 @@ def store_temperature(
             db_session.commit()
             db_session.refresh(temperature)
     except SQLAlchemyError as e:
+        raw_msg = str(e)
         message = (
-            str(e)
-            if str(e) and str(e) != "None"
+            raw_msg
+            if raw_msg and raw_msg != "None"
             else "An unexpected error occurred while storing the temperature reading. "
             "Please try again later."
         )

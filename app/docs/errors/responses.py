@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from starlette import status
+from fastapi import status
 
 from app.docs.examples import EXAMPLE_REQUEST_ID
 from app.enums import TemperatureUnit

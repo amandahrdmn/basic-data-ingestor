@@ -1,11 +1,9 @@
 from collections.abc import Awaitable, Callable
 from typing import Any, cast
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from starlette import status
-from starlette.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from app.errors.errors import ErrorResponse, TemperatureValidationException
 from app.errors.http_status_map import (
@@ -39,6 +37,10 @@ def _error_response(
 async def validation_exception_handler(
     request: Request, exc: RequestValidationError | TemperatureValidationException
 ) -> JSONResponse:
+    # NOTE: Validation errors intentionally return 422 (not collapsed to 400)
+    # because field names and validation types are already part of the Pydantic
+    # schema and not sensitive information. Clients need these details to correct
+    # their requests.
     return _error_response(
         request,
         error="ValidationError",
@@ -52,12 +54,6 @@ async def validation_exception_handler(
 
 
 async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
-    # if 404, 403 or 401, return specific status code,
-    # otherwise return 400 for client errors and 500 for server errors
-
-    # for detail, if 404, 403 or 401, return specific message,
-    # otherwise return a generic message for client errors and server errors
-
     # NOTE: We intentionally do not include the original exception detail
     # in the response, as it may contain sensitive information. The fallback
     # messages are designed to be user-friendly while avoiding exposure of

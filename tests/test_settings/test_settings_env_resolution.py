@@ -7,44 +7,65 @@ import app.settings as settings_module
 from app.db import session as db_session
 
 
-def test_settings_uses_app_env_file_when_set(settings_env) -> None:
-    settings_env(
-        env_contents=(
-            "APP_NAME=test-app-name\n"
-            "API_HOST=test-app-host\n"
-            "API_PORT=1234\n"
-            "DATABASE_URL=test-database-url\n"
-        )
-    )
-
-    assert settings_module.APP_NAME == "test-app-name"
-    assert settings_module.API_HOST == "test-app-host"
-    assert settings_module.API_PORT == 1234
-    assert settings_module.get_database_url() == "test-database-url"
+def _assert_basic_settings(
+    *,
+    app_name: str,
+    api_host: str,
+    api_port: int,
+    database_url: str,
+) -> None:
+    assert settings_module.APP_NAME == app_name
+    assert settings_module.API_HOST == api_host
+    assert settings_module.API_PORT == api_port
+    assert settings_module.get_database_url() == database_url
 
 
-def test_settings_handles_absolute_app_env_file_path(settings_env, tmp_path) -> None:
-    env_path = tmp_path / "absolute.env"
-    env_path.write_text(
+@pytest.mark.parametrize(
+    "config_source",
+    [
+        pytest.param("settings-env", id="settings-env"),
+        pytest.param("absolute-path", id="absolute-path"),
+    ],
+)
+def test_settings_loads_values_from_supported_sources(
+    settings_env,
+    tmp_path,
+    config_source: str,
+) -> None:
+    env_contents = (
         "APP_NAME=test-app-name\n"
         "API_HOST=test-app-host\n"
         "API_PORT=1234\n"
         "DATABASE_URL=test-database-url\n"
     )
 
-    settings_env(app_env_file=str(env_path.resolve()))
+    if config_source == "settings-env":
+        settings_env(env_contents=env_contents)
+    else:
+        env_path = tmp_path / "absolute.env"
+        env_path.write_text(env_contents)
+        settings_env(app_env_file=str(env_path.resolve()))
+        assert settings_module.ENV_FILE.is_absolute()
 
-    assert settings_module.ENV_FILE.is_absolute()
-    assert settings_module.APP_NAME == "test-app-name"
-    assert settings_module.API_HOST == "test-app-host"
-    assert settings_module.API_PORT == 1234
-    assert settings_module.get_database_url() == "test-database-url"
+    _assert_basic_settings(
+        app_name="test-app-name",
+        api_host="test-app-host",
+        api_port=1234,
+        database_url="test-database-url",
+    )
 
 
 def test_settings_uses_default_env_file_when_app_env_file_unset(settings_env) -> None:
-    settings_env()
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore", message="Config file.*not found", category=UserWarning
+        )
+        settings_env()
 
     default_env = settings_module.DEFAULT_ENV_FILE
+
     if default_env.exists():
         expected = {}
         with open(default_env) as fh:
@@ -71,46 +92,67 @@ def test_get_database_url_updates_after_reload(settings_env) -> None:
     url1 = settings_module.get_database_url()
     assert url1 == "test-database-url"
 
-    settings_env(env_contents="DATABASE_URL=test-database-url-2\n")
+    # Verify that after settings reload, a new call to get_database_url reflects
+    # the updated environment value. This is critical for tests that need to
+    # monkeypatch the DATABASE_URL mid-test.
+    settings_env(env_contents="DATABASE_URL=updated-database-url\n")
     url2 = settings_module.get_database_url()
-
-    assert url2 == "test-database-url-2"
+    assert url2 == "updated-database-url"
     assert url1 != url2
+
+
+def test_get_database_url_works_with_monkeypatch_via_os_environ(
+    settings_env, monkeypatch
+) -> None:
+    """Verify get_database_url is dynamic and responds to os.environ changes.
+
+    Tests can call monkeypatch.setenv("DATABASE_URL", ...) after module import
+    and get_database_url will reflect the new value WITHOUT requiring a settings
+    module reload. This is the key property that makes test isolation work.
+    """
+    settings_env(env_contents="DATABASE_URL=original-url\n")
+    assert settings_module.get_database_url() == "original-url"
+
+    # Monkeypatch the environment variable directly
+    monkeypatch.setenv("DATABASE_URL", "monkeypatched-url")
+
+    # get_database_url should see the new value immediately without reload
+    assert settings_module.get_database_url() == "monkeypatched-url"
 
 
 def test_settings_falls_back_to_defaults_when_env_file_missing(settings_env) -> None:
     with pytest.warns(UserWarning, match="Config file '.*non_existent.env' not found"):
         settings_env(app_env_file="non_existent.env")
 
-    assert settings_module.APP_NAME == "basic-data-ingestor"
-    assert settings_module.API_HOST == "0.0.0.0"
-    assert settings_module.API_PORT == 8000
-    assert settings_module.get_database_url() == "sqlite:///./readings.sqlite3"
+    _assert_basic_settings(
+        app_name="basic-data-ingestor",
+        api_host="0.0.0.0",
+        api_port=8000,
+        database_url="sqlite:///./readings.sqlite3",
+    )
 
 
 def test_settings_falls_back_to_hardcoded_defaults_when_env_file_missing(
     settings_env,
+    tmp_path: Path,
 ) -> None:
-    default_env_file = settings_module.DEFAULT_ENV_FILE
-    temp_path = default_env_file.with_suffix(".bak")
-    renamed = False
+    # Use a tmp_path-based path that is guaranteed not to exist, rather than
+    # renaming the real .env on disk (which risks corruption if the test is
+    # interrupted or runs concurrently).
+    non_existent_env = tmp_path / "hardcoded_defaults_test.env"
+    assert not non_existent_env.exists()
 
-    if default_env_file.exists():
-        default_env_file.rename(temp_path)
-        renamed = True
+    with pytest.warns(
+        UserWarning, match="Config file '.*hardcoded_defaults_test\\.env' not found"
+    ):
+        settings_env(app_env_file=str(non_existent_env))
 
-    try:
-        with pytest.warns(UserWarning, match="Config file '.*\\.env' not found"):
-            settings_env()
-
-        assert settings_module.APP_NAME == "basic-data-ingestor"
-        assert settings_module.API_HOST == "0.0.0.0"
-        assert settings_module.API_PORT == 8000
-        assert settings_module.get_database_url() == "sqlite:///./readings.sqlite3"
-    finally:
-        if renamed and temp_path.exists():
-            temp_path.rename(default_env_file)
-        settings_env()
+    _assert_basic_settings(
+        app_name="basic-data-ingestor",
+        api_host="0.0.0.0",
+        api_port=8000,
+        database_url="sqlite:///./readings.sqlite3",
+    )
 
 
 def test_settings_env_var_overrides_env_file_value(settings_env) -> None:
@@ -154,10 +196,12 @@ def test_settings_resolves_relative_app_env_file_against_project_root(
         settings_env(app_env_file=relative_name)
 
         assert settings_module.ENV_FILE == absolute_env_path.resolve()
-        assert settings_module.APP_NAME == "relative-app"
-        assert settings_module.API_HOST == "relative-host"
-        assert settings_module.API_PORT == 4321
-        assert settings_module.get_database_url() == "sqlite:///./relative.sqlite3"
+        _assert_basic_settings(
+            app_name="relative-app",
+            api_host="relative-host",
+            api_port=4321,
+            database_url="sqlite:///./relative.sqlite3",
+        )
     finally:
         if absolute_env_path.exists():
             absolute_env_path.unlink()

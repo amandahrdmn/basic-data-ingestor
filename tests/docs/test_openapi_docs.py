@@ -170,7 +170,6 @@ def test_openapi_error_schema_matches_runtime_error_envelopes(
 
     error_schema = openapi["components"]["schemas"]["ErrorResponse"]
 
-    # 422: validation error envelope
     response_422 = client.post(
         "/temperature",
         json={
@@ -182,7 +181,6 @@ def test_openapi_error_schema_matches_runtime_error_envelopes(
     assert response_422.status_code == 422
     _assert_runtime_body_matches_error_schema(response_422.json(), error_schema)
 
-    # 400: HTTPException(409) is normalized by policy to 400.
     mocker.patch(
         "app.api.routes.store_temperature",
         side_effect=HTTPException(status_code=409, detail="duplicate key"),
@@ -198,7 +196,6 @@ def test_openapi_error_schema_matches_runtime_error_envelopes(
     assert response_400.status_code == 400
     _assert_runtime_body_matches_error_schema(response_400.json(), error_schema)
 
-    # 500: unexpected exception envelope.
     mocker.patch(
         "app.api.routes.store_temperature",
         side_effect=Exception("db down"),

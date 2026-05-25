@@ -1,3 +1,25 @@
+"""
+Settings module for the application.
+
+SETTINGS DYNAMISM POLICY
+------------------------
+- APP_NAME, DEBUG, API_HOST, API_PORT, and ENV_FILE are loaded once at import time
+    and are FROZEN for the process lifetime.
+    - These are not re-evaluated if you monkeypatch os.environ or change .env files
+        after import.
+    - This is intentional for simplicity and performance; most tests do not need to
+        change these values dynamically.
+- DATABASE_URL is accessed via get_database_url(), which always re-reads the
+    environment and .env file on each call.
+    - This allows tests and runtime code to monkeypatch DATABASE_URL and have the
+        change take effect immediately, without reloading the module.
+    - This pattern is recommended for any settings that need to be changed
+        dynamically in tests.
+
+If you need other settings to be dynamic, refactor them to use getter functions
+like get_database_url().
+"""
+
 import os
 from pathlib import Path
 from typing import cast
@@ -38,4 +60,14 @@ DEFAULT_DATABASE_URL = "sqlite:///./readings.sqlite3"
 
 
 def get_database_url() -> str:
+    """Get the database URL, evaluating environment variables on each call.
+
+    This getter function allows tests and runtime code to monkeypatch DATABASE_URL
+    after module import time. The Config object re-reads from the .env file and
+    environment on each invocation, so this is safe to call after os.environ changes.
+
+    Returns:
+        The DATABASE_URL from the configured .env file or os.environ, with a
+        default SQLite path if neither is set.
+    """
     return cast(str, _config("DATABASE_URL", cast=str, default=DEFAULT_DATABASE_URL))

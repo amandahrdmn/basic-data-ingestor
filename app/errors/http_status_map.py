@@ -1,6 +1,6 @@
 from collections import namedtuple
 
-from starlette import status
+from fastapi import status
 
 # Each entry maps an HTTP status code to an (error, detail) tuple.
 # Add new specific status codes here as a one-liner — no changes needed
