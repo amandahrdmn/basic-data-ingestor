@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-05-25
+
+### Changed
+- Enabled parallel test execution by default via pytest-xdist (`-n auto`), with `make test-serial` for deterministic serial runs.
+- Updated CI to run both parallel and serial test modes on every push/PR, and to publish JUnit + coverage artifacts.
+- Split CI into focused jobs: `quality-check`, `migration-verify`, `test-runs`, `dependency-audit`, and `production-migrate`.
+- Adopted a migration-first, rollback-isolated SQLite test lifecycle in bootstrap and fixture flow.
+
+### Fixed
+- Hardened pytest database safety checks to block SQLite URLs that resolve to app/production-equivalent paths (including relative/absolute aliasing, query/fragment variants, percent-encoding, and symlinked paths).
+- Preserved primary setup/migration failures during lifecycle teardown while still performing safe cleanup/reset.
+- Corrected rollback-isolation verification ordering so assertions run after DB teardown where applicable.
+- Removed stale README route examples and synchronized the documented project/test structure with the current codebase.
+
+### Refactored
+- Extracted pytest bootstrap/lifecycle/client/settings/dependency utilities into dedicated modules under `tests/fixtures/`, wired through `pytest_plugins` in `tests/conftest.py`.
+- Consolidated repetitive test assertions across modules using targeted parametrization and helper assertions while keeping behavior-specific scenarios explicit.
+- Narrowed `app.db` public exports to stable API symbols (`Base`, `get_db`) and kept runtime internals in `app.db.session`.
+- Normalized FastAPI status/response imports in error/docs modules and simplified repeated service error message construction.
+
+### Added
+- Added a `managed_test_db` session fixture to handle stale-file cleanup, migration-first schema setup, runtime reset, and teardown cleanup for SQLite test databases.
+- Added a `db` function fixture that wraps each test in a rollback-backed transaction while preserving real commit behavior inside tests.
+- Added a `run_migrations()` helper for safe Alembic execution with temporary `DATABASE_URL` overrides.
+- Added an `isolated_concurrency_app` fixture and integration tests to verify DB state isolation across app instances/workers.
+- Expanded fixture/lifecycle/settings safety coverage, including DB URL normalization/suffixing and migration env restoration.
+
+### Added (config)
+- Added explicit `pytest-xdist` dev dependency and set default pytest parallelism (`-n auto`) in test config.
+- Added local coverage floor (`fail_under = 90`) in `[tool.coverage.report]`; CI continues to enforce `--cov-fail-under=95`.
+- Added explicit runtime dependency declarations for directly imported packages (`pydantic`, `starlette`).
+
 ## 2026-05-17
 
 ### Changed
