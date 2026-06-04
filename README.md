@@ -5,7 +5,7 @@
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A FastAPI scaffold for ingesting and serving relational data.
+An in-progress FastAPI backend for ingesting, validating, storing and serving temperature readings, built to practise production-style API design, database migrations, error handling, automated testing and CI.
 
 ## Reviewer Quick Path (60 seconds)
 
@@ -351,7 +351,6 @@ This list is ordered by current implementation priority, but the sequence may ch
 
 - [ ] Tighten quick-start/API flow and README narrative.
 - [ ] Review commit history for logical feature slices.
-- [ ] Add any final recruiter-facing polish before sharing publicly.
 
 ### Definition Of Done
 
