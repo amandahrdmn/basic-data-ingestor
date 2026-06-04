@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "basic-data-ingestor"
 version = "0.1.0"
-description = "Basic FastAPI data ingestor"
+description = "FastAPI data ingestion API with SQLite persistence, Alembic migrations, validation, CI and automated tests."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
